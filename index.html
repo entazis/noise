@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Noise — Ambient Sound Generator</title>
+<meta name="description" content="Procedural ambient sound generator for focus, meditation, and deep work. White, pink, brown noise and nature sounds, all synthesized in-browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --surface-hover: #1a1a25;
+  --border: #1e1e2a;
+  --text: #e0e0e8;
+  --text-dim: #6b6b80;
+  --accent: #7c6aef;
+  --accent-glow: #7c6aef40;
+  --accent-dim: #5a4cc0;
+  --green: #4ade80;
+  --amber: #fbbf24;
+  --rose: #f472b6;
+  --cyan: #22d3ee;
+  --radius: 16px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1rem;
+  overflow-x: hidden;
+}
+
+h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin-bottom: 0.25rem;
+}
+
+.subtitle {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  margin-bottom: 2rem;
+}
+
+.container {
+  width: 100%;
+  max-width: 720px;
+}
+
+/* Master Controls */
+.master {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.play-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--accent-glow);
+  color: var(--accent);
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.play-btn:hover {
+  background: var(--accent);
+  color: white;
+  box-shadow: 0 0 30px var(--accent-glow);
+}
+
+.play-btn.active {
+  background: var(--accent);
+  color: white;
+  box-shadow: 0 0 20px var(--accent-glow);
+}
+
+.master-vol {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+/* Presets */
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-bottom: 2rem;
+}
+
+.preset-btn {
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.preset-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.preset-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-glow);
+  color: var(--accent);
+}
+
+/* Sound Channels */
+.channels {
+  display: grid;
+  gap: 1rem;
+}
+
+.channel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.5rem;
+  transition: all 0.3s;
+}
+
+.channel:hover {
+  border-color: var(--accent-glow);
+}
+
+.channel.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 20px var(--accent-glow);
+}
+
+.channel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.channel-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.channel-icon {
+  font-size: 1.5rem;
+  width: 40px;
+  text-align: center;
+}
+
+.channel-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.channel-desc {
+  color: var(--text-dim);
+  font-size: 0.75rem;
+}
+
+.channel-toggle {
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  border: none;
+  background: var(--border);
+  cursor: pointer;
+  position: relative;
+  transition: background 0.3s;
+}
+
+.channel-toggle::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  top: 3px;
+  left: 3px;
+  transition: all 0.3s;
+}
+
+.channel-toggle.on {
+  background: var(--accent);
+}
+
+.channel-toggle.on::after {
+  background: white;
+  left: 23px;
+}
+
+.channel-controls {
+  display: none;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.channel.active .channel-controls {
+  display: grid;
+}
+
+.control-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.control-label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  width: 60px;
+  flex-shrink: 0;
+}
+
+.control-value {
+  font-size: 0.75rem;
+  color: var(--accent);
+  width: 40px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* Range Inputs */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+/* Visualizer */
+.visualizer {
+  width: 100%;
+  height: 80px;
+  margin-bottom: 1.5rem;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Timer */
+.timer-section {
+  margin-top: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.5rem;
+}
+
+.timer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.timer-title {
+  font-weight: 600;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.timer-presets {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.timer-preset {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.timer-preset:hover, .timer-preset.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.timer-display {
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  padding: 0.5rem 0;
+}
+
+.timer-display.running {
+  color: var(--accent);
+}
+
+.timer-display.done {
+  color: var(--green);
+}
+
+/* Footer */
+.footer {
+  margin-top: 3rem;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 0.75rem;
+}
+
+.footer a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+@media (max-width: 480px) {
+  h1 { font-size: 1.5rem; }
+  .channel { padding: 1rem; }
+  .presets { gap: 0.4rem; }
+  .preset-btn { padding: 0.4rem 0.75rem; font-size: 0.75rem; }
+}
+</style>
+</head>
+<body>
+
+<h1>🎧 Noise</h1>
+<p class="subtitle">Ambient sounds for focus & calm — all synthesized in-browser</p>
+
+<div class="container">
+  <div class="visualizer">
+    <canvas id="viz"></canvas>
+  </div>
+
+  <div class="master">
+    <button class="play-btn" id="playBtn" title="Play / Pause">▶</button>
+    <div class="master-vol">
+      <span>🔊</span>
+      <input type="range" id="masterVol" min="0" max="100" value="70" style="width:120px">
+      <span id="masterVolLabel">70%</span>
+    </div>
+  </div>
+
+  <div class="presets">
+    <button class="preset-btn" data-preset="focus">🎯 Focus</button>
+    <button class="preset-btn" data-preset="sleep">🌙 Sleep</button>
+    <button class="preset-btn" data-preset="meditate">🧘 Meditate</button>
+    <button class="preset-btn" data-preset="cafe">☕ Café</button>
+    <button class="preset-btn" data-preset="rain">🌧️ Rain</button>
+    <button class="preset-btn" data-preset="ocean">🌊 Ocean</button>
+  </div>
+
+  <div class="channels" id="channels"></div>
+
+  <div class="timer-section">
+    <div class="timer-header">
+      <span class="timer-title">⏱️ Timer</span>
+      <div class="timer-presets">
+        <button class="timer-preset" data-mins="5">5m</button>
+        <button class="timer-preset" data-mins="15">15m</button>
+        <button class="timer-preset" data-mins="25">25m</button>
+        <button class="timer-preset" data-mins="45">45m</button>
+        <button class="timer-preset" data-mins="60">60m</button>
+        <button class="timer-preset" data-mins="0">Off</button>
+      </div>
+    </div>
+    <div class="timer-display" id="timerDisplay">--:--</div>
+  </div>
+</div>
+
+<div class="footer">
+  <p>Noise — crafted by <a href="https://entazis.dev">entazis.dev</a></p>
+</div>
+
+<script>
+// Audio Engine
+const AudioEngine = (() => {
+  let ctx, masterGain, analyser;
+  let isPlaying = false;
+  const channels = {};
+
+  function init() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = ctx.createGain();
+    masterGain.gain.value = 0.7;
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    masterGain.connect(analyser);
+    analyser.connect(ctx.destination);
+  }
+
+  function getCtx() {
+    if (!ctx) init();
+    return ctx;
+  }
+
+  // White noise buffer
+  function createNoiseBuffer(type) {
+    const ac = getCtx();
+    const len = ac.sampleRate * 2;
+    const buf = ac.createBuffer(2, len, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      if (type === 'white') {
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      } else if (type === 'pink') {
+        let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99886*b0 + w*0.0555179;
+          b1 = 0.99332*b1 + w*0.0750759;
+          b2 = 0.96900*b2 + w*0.1538520;
+          b3 = 0.86650*b3 + w*0.3104856;
+          b4 = 0.55000*b4 + w*0.5329522;
+          b5 = -0.7616*b5 - w*0.0168980;
+          data[i] = (b0+b1+b2+b3+b4+b5+b6+w*0.5362)*0.11;
+          b6 = w*0.115926;
+        }
+      } else if (type === 'brown') {
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          last = (last + (0.02 * w)) / 1.02;
+          data[i] = last * 3.5;
+        }
+      }
+    }
+    return buf;
+  }
+
+  function createNoiseChannel(id, type) {
+    const ac = getCtx();
+    const buf = createNoiseBuffer(type);
+    const source = ac.createBufferSource();
+    source.buffer = buf;
+    source.loop = true;
+    const gain = ac.createGain();
+    gain.gain.value = 0;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 20000;
+    filter.Q.value = 0.5;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    source.start();
+    channels[id] = { source, gain, filter, type: 'noise' };
+  }
+
+  // Rain: filtered noise bursts
+  function createRainChannel(id) {
+    const ac = getCtx();
+    const buf = createNoiseBuffer('white');
+    const source = ac.createBufferSource();
+    source.buffer = buf;
+    source.loop = true;
+    const gain = ac.createGain();
+    gain.gain.value = 0;
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 2000;
+    bp.Q.value = 0.3;
+    const hp = ac.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 400;
+    source.connect(bp);
+    bp.connect(hp);
+    hp.connect(gain);
+    gain.connect(masterGain);
+    source.start();
+    // Drip layer
+    const dripBuf = createNoiseBuffer('white');
+    const dripSrc = ac.createBufferSource();
+    dripSrc.buffer = dripBuf;
+    dripSrc.loop = true;
+    const dripGain = ac.createGain();
+    dripGain.gain.value = 0;
+    const dripBp = ac.createBiquadFilter();
+    dripBp.type = 'bandpass';
+    dripBp.frequency.value = 6000;
+    dripBp.Q.value = 2;
+    dripSrc.connect(dripBp);
+    dripBp.connect(dripGain);
+    dripGain.connect(masterGain);
+    dripSrc.start();
+    channels[id] = { source, gain, filter: bp, drip: { source: dripSrc, gain: dripGain, filter: dripBp }, type: 'rain' };
+  }
+
+  // Wind: modulated brown noise
+  function createWindChannel(id) {
+    const ac = getCtx();
+    const buf = createNoiseBuffer('brown');
+    const source = ac.createBufferSource();
+    source.buffer = buf;
+    source.loop = true;
+    const gain = ac.createGain();
+    gain.gain.value = 0;
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 400;
+    bp.Q.value = 0.5;
+    // LFO for wind modulation
+    const lfo = ac.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.15;
+    const lfoGain = ac.createGain();
+    lfoGain.gain.value = 200;
+    lfo.connect(lfoGain);
+    lfoGain.connect(bp.frequency);
+    lfo.start();
+    source.connect(bp);
+    bp.connect(gain);
+    gain.connect(masterGain);
+    source.start();
+    channels[id] = { source, gain, filter: bp, lfo, lfoGain, type: 'wind' };
+  }
+
+  // Stream / water: filtered noise with modulation
+  function createStreamChannel(id) {
+    const ac = getCtx();
+    const buf = createNoiseBuffer('pink');
+    const source = ac.createBufferSource();
+    source.buffer = buf;
+    source.loop = true;
+    const gain = ac.createGain();
+    gain.gain.value = 0;
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 3000;
+    bp.Q.value = 0.8;
+    const lfo = ac.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.3;
+    const lfoGain = ac.createGain();
+    lfoGain.gain.value = 1500;
+    lfo.connect(lfoGain);
+    lfoGain.connect(bp.frequency);
+    lfo.start();
+    source.connect(bp);
+    bp.connect(gain);
+    gain.connect(masterGain);
+    source.start();
+    channels[id] = { source, gain, filter: bp, lfo, lfoGain, type: 'stream' };
+  }
+
+  // Binaural: two oscillators with slight freq diff
+  function createBinauralChannel(id) {
+    const ac = getCtx();
+    const merger = ac.createChannelMerger(2);
+    const gain = ac.createGain();
+    gain.gain.value = 0;
+    const oscL = ac.createOscillator();
+    oscL.type = 'sine';
+    oscL.frequency.value = 200;
+    const oscR = ac.createOscillator();
+    oscR.type = 'sine';
+    oscR.frequency.value = 210; // 10Hz alpha binaural beat
+    const gainL = ac.createGain();
+    gainL.gain.value = 0.5;
+    const gainR = ac.createGain();
+    gainR.gain.value = 0.5;
+    oscL.connect(gainL);
+    gainL.connect(merger, 0, 0);
+    oscR.connect(gainR);
+    gainR.connect(merger, 0, 1);
+    merger.connect(gain);
+    gain.connect(masterGain);
+    oscL.start();
+    oscR.start();
+    channels[id] = { oscL, oscR, gain, type: 'binaural', baseFreq: 200, beatFreq: 10 };
+  }
+
+  // Campfire: crackle noise
+  function createFireChannel(id) {
+    const ac = getCtx();
+    const buf = createNoiseBuffer('white');
+    const source = ac.createBufferSource();
+    source.buffer = buf;
+    source.loop = true;
+    const gain = ac.createGain();
+    gain.gain.value = 0;
+    const hp = ac.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1000;
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 4000;
+    bp.Q.value = 1.5;
+    // Crackle modulation
+    const lfo = ac.createOscillator();
+    lfo.type = 'sawtooth';
+    lfo.frequency.value = 8;
+    const lfoGain = ac.createGain();
+    lfoGain.gain.value = 0.3;
+    lfo.connect(lfoGain);
+    lfoGain.connect(gain.gain);
+    lfo.start();
+    source.connect(hp);
+    hp.connect(bp);
+    bp.connect(gain);
+    gain.connect(masterGain);
+    source.start();
+    channels[id] = { source, gain, filter: bp, lfo, lfoGain, type: 'fire' };
+  }
+
+  // Birds: modulated oscillators
+  function createBirdsChannel(id) {
+    const ac = getCtx();
+    const gain = ac.createGain();
+    gain.gain.value = 0;
+    gain.connect(masterGain);
+    // Create a few bird-like oscillators
+    const oscs = [];
+    const freqs = [2400, 3200, 4000, 1800, 2800];
+    freqs.forEach((f, i) => {
+      const osc = ac.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const oscGain = ac.createGain();
+      oscGain.gain.value = 0.08;
+      // Frequency modulation for chirp
+      const mod = ac.createOscillator();
+      mod.type = 'sine';
+      mod.frequency.value = 3 + i * 1.7;
+      const modGain = ac.createGain();
+      modGain.gain.value = f * 0.15;
+      mod.connect(modGain);
+      modGain.connect(osc.frequency);
+      // Amplitude modulation for intermittent chirping
+      const ampMod = ac.createOscillator();
+      ampMod.type = 'sine';
+      ampMod.frequency.value = 0.2 + i * 0.15;
+      const ampModGain = ac.createGain();
+      ampModGain.gain.value = 0.08;
+      ampMod.connect(ampModGain);
+      ampModGain.connect(oscGain.gain);
+      osc.connect(oscGain);
+      oscGain.connect(gain);
+      osc.start();
+      mod.start();
+      ampMod.start();
+      oscs.push({ osc, mod, ampMod, oscGain, modGain });
+    });
+    channels[id] = { gain, oscs, type: 'birds' };
+  }
+
+  function setChannelVolume(id, vol) {
+    if (channels[id]) {
+      const t = getCtx().currentTime;
+      channels[id].gain.gain.linearRampToValueAtTime(vol, t + 0.1);
+      if (channels[id].drip) {
+        channels[id].drip.gain.gain.linearRampToValueAtTime(vol * 0.3, t + 0.1);
+      }
+    }
+  }
+
+  function setChannelParam(id, param, value) {
+    const ch = channels[id];
+    if (!ch) return;
+    const t = getCtx().currentTime;
+    if (param === 'tone' && ch.filter) {
+      ch.filter.frequency.linearRampToValueAtTime(value, t + 0.1);
+    }
+    if (param === 'beatFreq' && ch.type === 'binaural') {
+      ch.beatFreq = value;
+      ch.oscR.frequency.linearRampToValueAtTime(ch.baseFreq + value, t + 0.1);
+    }
+    if (param === 'baseFreq' && ch.type === 'binaural') {
+      ch.baseFreq = value;
+      ch.oscL.frequency.linearRampToValueAtTime(value, t + 0.1);
+      ch.oscR.frequency.linearRampToValueAtTime(value + ch.beatFreq, t + 0.1);
+    }
+  }
+
+  function setMasterVolume(vol) {
+    if (masterGain) {
+      masterGain.gain.linearRampToValueAtTime(vol, ctx.currentTime + 0.1);
+    }
+  }
+
+  function resume() {
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+    isPlaying = true;
+  }
+
+  function suspend() {
+    if (ctx && ctx.state === 'running') ctx.suspend();
+    isPlaying = false;
+  }
+
+  function getAnalyser() { return analyser; }
+  function playing() { return isPlaying; }
+
+  return {
+    init, getCtx, createNoiseChannel, createRainChannel, createWindChannel,
+    createStreamChannel, createBinauralChannel, createFireChannel, createBirdsChannel,
+    setChannelVolume, setChannelParam, setMasterVolume,
+    resume, suspend, getAnalyser, playing
+  };
+})();
+
+// Channel Definitions
+const CHANNELS = [
+  { id: 'white', name: 'White Noise', icon: '⬜', desc: 'Full spectrum — masks everything', create: () => AudioEngine.createNoiseChannel('white', 'white'), controls: ['volume', 'tone'] },
+  { id: 'pink', name: 'Pink Noise', icon: '🩷', desc: 'Balanced — like a waterfall', create: () => AudioEngine.createNoiseChannel('pink', 'pink'), controls: ['volume', 'tone'] },
+  { id: 'brown', name: 'Brown Noise', icon: '🟤', desc: 'Deep rumble — thunder, engine hum', create: () => AudioEngine.createNoiseChannel('brown', 'brown'), controls: ['volume', 'tone'] },
+  { id: 'rain', name: 'Rain', icon: '🌧️', desc: 'Steady rain with drops', create: () => AudioEngine.createRainChannel('rain'), controls: ['volume', 'tone'] },
+  { id: 'wind', name: 'Wind', icon: '🍃', desc: 'Gentle gusts through trees', create: () => AudioEngine.createWindChannel('wind'), controls: ['volume'] },
+  { id: 'stream', name: 'Stream', icon: '💧', desc: 'Babbling brook', create: () => AudioEngine.createStreamChannel('stream'), controls: ['volume'] },
+  { id: 'fire', name: 'Campfire', icon: '🔥', desc: 'Crackling fireplace', create: () => AudioEngine.createFireChannel('fire'), controls: ['volume'] },
+  { id: 'birds', name: 'Birds', icon: '🐦', desc: 'Forest birdsong', create: () => AudioEngine.createBirdsChannel('birds'), controls: ['volume'] },
+  { id: 'binaural', name: 'Binaural Beats', icon: '🧠', desc: 'Brainwave entrainment (use headphones)', create: () => AudioEngine.createBinauralChannel('binaural'), controls: ['volume', 'beatFreq', 'baseFreq'] },
+];
+
+// Presets
+const PRESETS = {
+  focus: { white: 0, pink: 0.4, brown: 0.3, rain: 0, wind: 0, stream: 0, fire: 0, birds: 0, binaural: 0.15 },
+  sleep: { white: 0, pink: 0.2, brown: 0.5, rain: 0.3, wind: 0, stream: 0, fire: 0, birds: 0, binaural: 0 },
+  meditate: { white: 0, pink: 0, brown: 0.2, rain: 0, wind: 0.2, stream: 0.3, fire: 0, birds: 0.15, binaural: 0.2 },
+  cafe: { white: 0.15, pink: 0.2, brown: 0.1, rain: 0, wind: 0, stream: 0, fire: 0, birds: 0, binaural: 0 },
+  rain: { white: 0, pink: 0, brown: 0.15, rain: 0.6, wind: 0.15, stream: 0, fire: 0, birds: 0, binaural: 0 },
+  ocean: { white: 0.1, pink: 0.3, brown: 0.4, rain: 0, wind: 0.2, stream: 0, fire: 0, birds: 0, binaural: 0 },
+};
+
+// State
+let channelStates = {};
+let activePreset = null;
+let initialized = false;
+
+function initAll() {
+  if (initialized) return;
+  AudioEngine.init();
+  CHANNELS.forEach(ch => {
+    ch.create();
+    channelStates[ch.id] = { on: false, volume: 0.5 };
+  });
+  initialized = true;
+}
+
+// Render channels
+function renderChannels() {
+  const container = document.getElementById('channels');
+  container.innerHTML = '';
+  CHANNELS.forEach(ch => {
+    const state = channelStates[ch.id] || { on: false, volume: 0.5 };
+    const div = document.createElement('div');
+    div.className = `channel ${state.on ? 'active' : ''}`;
+    div.id = `ch-${ch.id}`;
+
+    let controlsHTML = `
+      <div class="control-row">
+        <span class="control-label">Volume</span>
+        <input type="range" min="0" max="100" value="${Math.round(state.volume * 100)}" data-ch="${ch.id}" data-param="volume">
+        <span class="control-value" id="val-${ch.id}-vol">${Math.round(state.volume * 100)}%</span>
+      </div>`;
+
+    if (ch.controls.includes('tone')) {
+      controlsHTML += `
+      <div class="control-row">
+        <span class="control-label">Tone</span>
+        <input type="range" min="200" max="20000" value="12000" data-ch="${ch.id}" data-param="tone">
+        <span class="control-value" id="val-${ch.id}-tone">12k</span>
+      </div>`;
+    }
+    if (ch.controls.includes('beatFreq')) {
+      controlsHTML += `
+      <div class="control-row">
+        <span class="control-label">Beat Hz</span>
+        <input type="range" min="1" max="40" value="10" data-ch="${ch.id}" data-param="beatFreq">
+        <span class="control-value" id="val-${ch.id}-beat">10Hz</span>
+      </div>`;
+    }
+    if (ch.controls.includes('baseFreq')) {
+      controlsHTML += `
+      <div class="control-row">
+        <span class="control-label">Base Hz</span>
+        <input type="range" min="80" max="400" value="200" data-ch="${ch.id}" data-param="baseFreq">
+        <span class="control-value" id="val-${ch.id}-base">200</span>
+      </div>`;
+    }
+
+    div.innerHTML = `
+      <div class="channel-header">
+        <div class="channel-info">
+          <span class="channel-icon">${ch.icon}</span>
+          <div>
+            <div class="channel-name">${ch.name}</div>
+            <div class="channel-desc">${ch.desc}</div>
+          </div>
+        </div>
+        <button class="channel-toggle ${state.on ? 'on' : ''}" data-ch="${ch.id}"></button>
+      </div>
+      <div class="channel-controls">${controlsHTML}</div>`;
+
+    container.appendChild(div);
+  });
+
+  // Bind events
+  document.querySelectorAll('.channel-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.ch;
+      const state = channelStates[id];
+      state.on = !state.on;
+      AudioEngine.setChannelVolume(id, state.on ? state.volume : 0);
+      btn.classList.toggle('on', state.on);
+      btn.closest('.channel').classList.toggle('active', state.on);
+      activePreset = null;
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    });
+  });
+
+  document.querySelectorAll('input[data-ch]').forEach(input => {
+    input.addEventListener('input', () => {
+      const id = input.dataset.ch;
+      const param = input.dataset.param;
+      const val = parseFloat(input.value);
+      if (param === 'volume') {
+        channelStates[id].volume = val / 100;
+        if (channelStates[id].on) AudioEngine.setChannelVolume(id, val / 100);
+        document.getElementById(`val-${id}-vol`).textContent = Math.round(val) + '%';
+      } else if (param === 'tone') {
+        AudioEngine.setChannelParam(id, 'tone', val);
+        const label = val >= 1000 ? (val/1000).toFixed(val>=10000?0:1)+'k' : Math.round(val);
+        document.getElementById(`val-${id}-tone`).textContent = label;
+      } else if (param === 'beatFreq') {
+        AudioEngine.setChannelParam(id, 'beatFreq', val);
+        document.getElementById(`val-${id}-beat`).textContent = val + 'Hz';
+      } else if (param === 'baseFreq') {
+        AudioEngine.setChannelParam(id, 'baseFreq', val);
+        document.getElementById(`val-${id}-base`).textContent = Math.round(val);
+      }
+    });
+  });
+}
+
+// Play button
+document.getElementById('playBtn').addEventListener('click', () => {
+  initAll();
+  const btn = document.getElementById('playBtn');
+  if (AudioEngine.playing()) {
+    AudioEngine.suspend();
+    btn.textContent = '▶';
+    btn.classList.remove('active');
+  } else {
+    AudioEngine.resume();
+    btn.textContent = '⏸';
+    btn.classList.add('active');
+    // If nothing is on, activate a default
+    const anyOn = Object.values(channelStates).some(s => s.on);
+    if (!anyOn) applyPreset('focus');
+  }
+});
+
+// Master volume
+document.getElementById('masterVol').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value) / 100;
+  AudioEngine.setMasterVolume(v);
+  document.getElementById('masterVolLabel').textContent = Math.round(v * 100) + '%';
+});
+
+// Presets
+function applyPreset(name) {
+  initAll();
+  const preset = PRESETS[name];
+  if (!preset) return;
+  activePreset = name;
+  document.querySelectorAll('.preset-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.preset === name);
+  });
+  Object.entries(preset).forEach(([id, vol]) => {
+    channelStates[id].on = vol > 0;
+    channelStates[id].volume = vol > 0 ? vol : channelStates[id].volume;
+    AudioEngine.setChannelVolume(id, vol);
+  });
+  renderChannels();
+  if (!AudioEngine.playing()) {
+    AudioEngine.resume();
+    document.getElementById('playBtn').textContent = '⏸';
+    document.getElementById('playBtn').classList.add('active');
+  }
+}
+
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+});
+
+// Timer
+let timerInterval = null;
+let timerSeconds = 0;
+
+document.querySelectorAll('.timer-preset').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.timer-preset').forEach(b => b.classList.remove('active'));
+    const mins = parseInt(btn.dataset.mins);
+    if (timerInterval) clearInterval(timerInterval);
+    if (mins === 0) {
+      timerSeconds = 0;
+      document.getElementById('timerDisplay').textContent = '--:--';
+      document.getElementById('timerDisplay').className = 'timer-display';
+      return;
+    }
+    btn.classList.add('active');
+    timerSeconds = mins * 60;
+    updateTimerDisplay();
+    document.getElementById('timerDisplay').className = 'timer-display running';
+    timerInterval = setInterval(() => {
+      timerSeconds--;
+      if (timerSeconds <= 0) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        document.getElementById('timerDisplay').textContent = 'Done!';
+        document.getElementById('timerDisplay').className = 'timer-display done';
+        // Fade out audio
+        if (AudioEngine.playing()) {
+          AudioEngine.setMasterVolume(0);
+          setTimeout(() => {
+            AudioEngine.suspend();
+            AudioEngine.setMasterVolume(0.7);
+            document.getElementById('masterVol').value = 70;
+            document.getElementById('masterVolLabel').textContent = '70%';
+            document.getElementById('playBtn').textContent = '▶';
+            document.getElementById('playBtn').classList.remove('active');
+          }, 2000);
+        }
+        return;
+      }
+      updateTimerDisplay();
+    }, 1000);
+  });
+});
+
+function updateTimerDisplay() {
+  const m = Math.floor(timerSeconds / 60);
+  const s = timerSeconds % 60;
+  document.getElementById('timerDisplay').textContent =
+    String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+// Visualizer
+function drawVisualizer() {
+  const canvas = document.getElementById('viz');
+  const vizCtx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.offsetWidth * dpr;
+  canvas.height = canvas.offsetHeight * dpr;
+  vizCtx.scale(dpr, dpr);
+  const W = canvas.offsetWidth;
+  const H = canvas.offsetHeight;
+
+  function draw() {
+    requestAnimationFrame(draw);
+    const analyser = AudioEngine.getAnalyser();
+    if (!analyser) {
+      vizCtx.fillStyle = '#12121a';
+      vizCtx.fillRect(0, 0, W, H);
+      return;
+    }
+    const bufLen = analyser.frequencyBinCount;
+    const data = new Uint8Array(bufLen);
+    analyser.getByteFrequencyData(data);
+
+    vizCtx.fillStyle = '#12121a';
+    vizCtx.fillRect(0, 0, W, H);
+
+    const barW = W / bufLen;
+    for (let i = 0; i < bufLen; i++) {
+      const v = data[i] / 255;
+      const h = v * H * 0.9;
+      const hue = 250 + v * 60;
+      vizCtx.fillStyle = `hsla(${hue}, 70%, ${40 + v*30}%, ${0.3 + v*0.7})`;
+      vizCtx.fillRect(i * barW, H - h, barW - 1, h);
+    }
+  }
+  draw();
+}
+
+// Init
+renderChannels();
+drawVisualizer();
+
+// Handle resize
+window.addEventListener('resize', () => {
+  const canvas = document.getElementById('viz');
+  const vizCtx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.offsetWidth * dpr;
+  canvas.height = canvas.offsetHeight * dpr;
+  vizCtx.scale(dpr, dpr);
+});
+</script>
+
+<!-- Tracking -->
+<script>
+(function() {
+  const site = 'noise';
+  const page = location.pathname || '/';
+  fetch('/api/track', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      metrics: [{
+        name: 'web_page_visits',
+        type: 'counter',
+        value: 1,
+        labels: { site, page }
+      }]
+    })
+  }).catch(() => {});
+})();
+</script>
+<script type="module">
+import { onLCP, onFCP, onTTFB, onINP, onCLS } from 'https://unpkg.com/web-vitals?module';
+const site = 'noise';
+const page = location.pathname || '/';
+function sendVital(name, value) {
+  fetch('/api/track', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      metrics: [{
+        name: `web_vitals_${name}`,
+        type: 'histogram',
+        value,
+        labels: { site, page }
+      }]
+    })
+  }).catch(() => {});
+}
+onLCP(({ value }) => sendVital('lcp', value));
+onFCP(({ value }) => sendVital('fcp', value));
+onTTFB(({ value }) => sendVital('ttfb', value));
+onINP(({ value }) => sendVital('inp', value));
+onCLS(({ value }) => sendVital('cls', value));
+</script>
+</body>
+</html>
